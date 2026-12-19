@@ -3741,14 +3741,14 @@ function extrudar(shapes,depth,dx,dy,z0,esc){const TH=T();if(!shapes.length)retu
  const M=new TH.Matrix4();if(esc&&esc!==1)M.makeScale(esc,esc,1);g.applyMatrix4(M);g.translate(dx,dy,z0);return g}
 
 /* ================= suporte de balcão ================= */
-function suporte(comp,espPlaca,folga,angulo){const TH=T();const D=34,Hb=5,Hr=13,rw=4.5,zb=Hb-2.2,k=Math.tan((angulo||12)*Math.PI/180),g=espPlaca+folga,yc=D*0.42;
+function suporte(comp,espPlaca,folga,angulo){const TH=T();const D=30,Hb=5,Hr=9,rw=4.5,zb=Hb-2.2,k=Math.tan((angulo||12)*Math.PI/180),g=espPlaca+folga,yc=D*0.42;
  const x0b=yc+g/2,x0f=yc-g/2,top=Hb+Hr;
  const P=[[0,0],[D,0],[D,Hb],[x0b+rw,Hb],[x0b+rw+(top-Hb)*k,top],[x0b+(top-zb)*k,top],[x0b,zb],[x0f,zb],[x0f+(top-zb)*k,top],[x0f-rw+(top-Hb)*k,top],[x0f-rw,Hb],[0,Hb]];
  const S=new TH.Shape(P.map(p=>new TH.Vector2(p[0],p[1])));
  const geo=new TH.ExtrudeGeometry(S,{depth:comp,bevelEnabled:false});
  // shape: x=profundidade, y=altura, z=comprimento  -> mundo: x=comprimento, y=profundidade, z=altura
  const M=new TH.Matrix4().set(0,0,1,0, 1,0,0,0, 0,1,0,0, 0,0,0,1);geo.applyMatrix4(M);
- return{geo,prof:D,alt:top}}
+ return{geo,prof:D,alt:top,cobre:top-zb}}
 
 /* ================= montagem do projeto ================= */
 /* d = {largura, espBase, relevo, raio, borda, bordaLarg, margem, qrTexto, qrTam, ecc, icone, titulo, tamTitulo, linhas:[{txt,tam}], furo, furoDiam, suporte, folga, angulo, alturaFixa}
@@ -3780,11 +3780,13 @@ function montar(d,fontes){const TH=T();const avisos=[];
   const h=(tx.y2-tx.y1)*esc;blocos.push({h,make(yTop){const cy=(tx.y1+tx.y2)/2,cx=(tx.x1+tx.x2)/2;return[extrudar(tx.shapes,hr,-cx*esc,(yTop-h/2)-cy*esc,t,esc)]}})});
  // altura total
  const furo=!!d.furo,fd=Math.max(3,+d.furoDiam||5);const topoExtra=furo?fd+3:0;
+ // com suporte, a borda da frente do suporte cobre ~11 mm da parte de baixo da placa: deixa essa faixa livre
+ const baseExtra=d.suporte?11:0;
  let conteudo=0;blocos.forEach((b,i)=>{conteudo+=b.h+(i?(b.qr||blocos[i-1].qr?gap:Math.max(2.5,gap*0.6)):0)});
- let H=conteudo+2*inset+topoExtra;
+ let H=conteudo+2*inset+topoExtra+baseExtra;
  if(d.alturaFixa&&+d.alturaFixa>H)H=+d.alturaFixa;
  // posiciona de cima para baixo (centraliza o conteúdo na área útil)
- const areaTop=H/2-inset-topoExtra,areaBot=-H/2+inset;let y=areaTop-((areaTop-areaBot)-conteudo)/2;
+ const areaTop=H/2-inset-topoExtra,areaBot=-H/2+inset+baseExtra;let y=areaTop-((areaTop-areaBot)-conteudo)/2;
  const det=[];blocos.forEach((b,i)=>{if(i)y-=(b.qr||blocos[i-1].qr?gap:Math.max(2.5,gap*0.6));b.make(y).forEach(g=>{if(g)det.push(g.isBufferGeometry?soldar(g):g)});y-=b.h});
  // placa
  const placa=retArred(W,H,R);let fy=0;if(furo){fy=H/2-inset-fd/2+ (borda?0:0.5);const hole=new TH.Path();hole.absarc(0,fy,fd/2,0,Math.PI*2,true);placa.holes.push(hole)}
